@@ -1,51 +1,159 @@
-name: ios-relay
+name: 打包 iOS IPA
+
+# 只做「不签名的 ipa」：产物下载到 Windows 后用 Sideloadly + 你的 Apple ID 自签安装
+# 2026-12-24: 公网 macos-latest(arm64) 连续两次因容量未分配被取消，改走 Intel 宿主
+# 2026-12-30: 1.9.70（工具箱重做 + 四页字体字号/间距统一 + 原底栏与全屏背景）
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ipa.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
-      - name: Fetch source
+      - uses: actions/checkout@v4
+
+      - name: 拉取最新 Web 资源
         run: |
-          set -e
-          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s69-98694efe489b904b7c3c.bin" -o /tmp/src.bin
-          cp /tmp/src.bin /tmp/src.zip
-          rm -rf ios
-          unzip -q /tmp/src.zip -d .
+          rm -f /tmp/ios-web.zip
+          : > /tmp/ios-web.zip
+          for i in 00 01 02 03 04 05 06 07; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "https://xiaocaizhu.online/ios-web-1.9.70.bin.part$i" -o "/tmp/part$i"
+            cat "/tmp/part$i" >> /tmp/ios-web.zip
+          done
+          test "$(wc -c < /tmp/ios-web.zip)" -gt 9000000
+          unzip -t /tmp/ios-web.zip | tail -n 5
+          rm -rf ios/XiaoCaiZhu/web
+          unzip -q /tmp/ios-web.zip -d ios
           test -f ios/XiaoCaiZhu/web/index.html
-          test -f ios/XiaoCaiZhu/AppDelegate.swift
-          test -f ios/XiaoCaiZhu/web/assets/rec/banner.jpg
-          ls ios
-      - name: Install XcodeGen
+          test -f ios/XiaoCaiZhu/web/app.js
+          python3 - <<'PY'
+          from pathlib import Path
+          for rel in ('style.css', 'data/app_data.json', 'data/config.json'):
+              p = Path('ios/XiaoCaiZhu/web') / rel
+              assert p.is_file() and p.stat().st_size > 0, rel
+              print('web bundle:', rel, p.stat().st_size, 'B')
+          PY
+          du -sh ios/XiaoCaiZhu/web
+
+      - name: 壳内校验（1.9.70 源码 + App Store 预检项）
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('ios/XiaoCaiZhu/WebViewController.swift')
+          s = p.read_text(encoding='utf-8')
+          assert 'webView.scrollView.bounces = false' in s, 'bounces=false should be in source'
+          assert 'alwaysBounceVertical = false' in s, 'alwaysBounceVertical=false should be in source'
+          assert 'UIRefreshControl' not in s, 'UIRefreshControl should be removed from source'
+          assert 'refreshControl' not in s, 'refreshControl refs should be removed from source'
+          assert 'window.__XCZ_SW = 1;' in s and 'window.__XCZ_SW = 0;' not in s, 'sw flag should be 1'
+          assert 'allowsBackForwardNavigationGestures = true' in s, 'back gesture should be ON'
+          assert 'window.__XCZ_VER__' in s, 'version should be injected'
+          assert 'XiaoCaiZhuApp/' in s, 'UA should carry XiaoCaiZhuApp/'
+          assert 'apps.apple.com' in s and 'decidePolicyFor navigationAction' in s, 'App Store links should open externally'
+          assert 'static let defaultURL = "https://xiaocaizhu.online"' in s, 'built-in https base should remain'
+          assert 'window.__XCZ_BASE' in s, 'base should still be injected'
+          assert 'xczserver' not in s, 'manual server message handler should be removed'
+          assert 'UserDefaults' not in s, 'manual server address storage should be removed'
+          assert '换一个地址' not in s and 'showSetup' not in s and 'setupField' not in s, 'manual server UI should be removed'
+          proj = Path('ios/project.yml').read_text(encoding='utf-8')
+          assert 'CFBundleShortVersionString: "1.9.70"' in proj and 'CFBundleVersion: "111"' in proj, 'version should be 1.9.70/111'
+          assert 'ITSAppUsesNonExemptEncryption: false' in proj, 'export compliance key should be present'
+          assert 'NSAppTransportSecurity' not in proj and 'NSAllowsArbitraryLoads' not in proj, 'ATS exceptions should be removed'
+          assert 'PrivacyInfo.xcprivacy' in proj, 'privacy manifest should be included'
+          priv = Path('ios/XiaoCaiZhu/PrivacyInfo.xcprivacy')
+          assert priv.is_file(), 'PrivacyInfo.xcprivacy is missing'
+          ps = priv.read_text(encoding='utf-8')
+          assert 'NSPrivacyTracking' in ps and 'NSPrivacyAccessedAPICategoryUserDefaults' in ps and 'CA92.1' in ps, 'privacy manifest content invalid'
+          print('iOS shell source aligned: bounces off, no refresh control, sw=1, back gesture on, ver+sat injected, App Store external, manual server removed, privacy ready')
+          PY
+
+      - name: 环境信息
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: 安装 XcodeGen
         run: brew install xcodegen || brew upgrade xcodegen
-      - name: Build
+
+      - name: 生成 Xcode 工程
         working-directory: ios
         run: |
-          set -e
           xcodegen generate --spec project.yml
+          ls -la
+          ls -la XiaoCaiZhu || true
+
+      - name: 编译（不签名）
+        working-directory: ios
+        run: |
           set -o pipefail
-          xcodebuild -project XiaoCaiZhu.xcodeproj -scheme XiaoCaiZhu -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | tail -n 40
-          APP="build/Build/Products/Release-iphoneos/XiaoCaiZhu.app"
-          test -d "$APP"
-          test -f "$APP/PrivacyInfo.xcprivacy"
+          xcodebuild \
+            -project XiaoCaiZhu.xcodeproj \
+            -scheme XiaoCaiZhu \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -n 60
+
+      - name: 打包成 ipa
+        run: |
+          APP="ios/build/Build/Products/Release-iphoneos/XiaoCaiZhu.app"
+          test -d "$APP" || { echo "没找到 .app"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :ITSAppUsesNonExemptEncryption" "$APP/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist")" = "false"
+          if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"; then
+            echo "ATS exception should be removed"; exit 1
+          fi
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "PrivacyInfo.xcprivacy 未打进 .app 根目录"; exit 1; }
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
+          plutil -p "$APP/PrivacyInfo.xcprivacy" | grep -q 'NSPrivacyAccessedAPICategoryUserDefaults'
+          ls -la "$APP"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry xiaocaizhu-1.9.69-unsigned.ipa Payload
-          shasum -a 256 xiaocaizhu-1.9.69-unsigned.ipa
-      - name: Upload ipa
+          zip -qry "xiaocaizhu-1.9.70-unsigned.ipa" Payload
+          shasum -a 256 "xiaocaizhu-1.9.70-unsigned.ipa"
+          ls -lh
+
+      - name: 上传 ipa
         uses: actions/upload-artifact@v4
         with:
-          name: xiaocaizhu-ipa-1.9.69
-          path: ios/out/*.ipa
+          name: xiaocaizhu-ipa-1.9.70
+          path: out/*.ipa
           retention-days: 30
-      - name: Upload log on failure
+
+      - name: 发布到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-v1.9.70
+          name: 小彩主 iOS 1.9.70（未签名）
+          body: |
+            GitHub Actions 自动构建的未签名 IPA。
+            需要用 Sideloadly 配合自己的 Apple ID 自签后安装。
+            本次包含（网页 v2026123002）：
+            ① 「工具箱」页按新稿重做：常用工具、工具宫格与「全部工具」入口；
+            ② 「推荐 / 社区互动 / 经验技巧 / 工具箱」四页统一字体字号与卡片间距；
+            ③ 四页底部导航改回原程序底栏，页面背景全屏铺满。
+            iOS 版本号与网页/安卓同号 1.9.70（build 111）。包内网页为不拆包版。
+          files: out/*.ipa
+          fail_on_unmatched_files: true
+
+      - name: 失败时上传编译日志
         if: failure()
         uses: actions/upload-artifact@v4
         with:
