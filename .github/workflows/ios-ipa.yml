@@ -12,7 +12,7 @@ jobs:
       - name: Fetch source
         run: |
           set -e
-          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s67-05becb1c3b41068c4a60ab9c.bin" -o /tmp/src.bin
+          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s68-f7dd8ac438997dd9020a9c95.bin" -o /tmp/src.bin
           cp /tmp/src.bin /tmp/src.zip
           rm -rf ios
           unzip -q /tmp/src.zip -d .
@@ -36,12 +36,12 @@ jobs:
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry xiaocaizhu-1.9.67-unsigned.ipa Payload
-          shasum -a 256 xiaocaizhu-1.9.67-unsigned.ipa
+          zip -qry xiaocaizhu-1.9.68-unsigned.ipa Payload
+          shasum -a 256 xiaocaizhu-1.9.68-unsigned.ipa
       - name: Upload ipa
         uses: actions/upload-artifact@v4
         with:
-          name: xiaocaizhu-ipa-1.9.67
+          name: xiaocaizhu-ipa-1.9.68
           path: ios/out/*.ipa
           retention-days: 30
       - name: Upload log on failure
