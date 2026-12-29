@@ -1,0 +1,57 @@
+name: XiaoCaiZhu
+options:
+  bundleIdPrefix: com.xiaocaizhu
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "14.0"
+targets:
+  XiaoCaiZhu:
+    type: application
+    platform: iOS
+    deploymentTarget: "14.0"
+    sources:
+      # 壳的源码；web/ 单独按「文件夹引用」整包带走，不要当普通资源逐个展开
+      - path: XiaoCaiZhu
+        excludes:
+          - web
+          - PrivacyInfo.xcprivacy
+      - path: XiaoCaiZhu/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: XiaoCaiZhu/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaocaizhu.app
+        PRODUCT_NAME: XiaoCaiZhu
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: XiaoCaiZhu/Info.plist
+      properties:
+        CFBundleDisplayName: 小彩主
+        CFBundleName: XiaoCaiZhu
+        CFBundleShortVersionString: "1.9.69"
+        CFBundleVersion: "110"
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "拍下彩票票面，在本机识别期号与投注号码，用来核对是否中奖；照片只保存在本机，不会上传。"
+        NSPhotoLibraryUsageDescription: "从相册选一张彩票照片，在本机识别期号与投注号码用来核对是否中奖；照片只保存在本机，不会上传。"
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchImage
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+schemes:
+  XiaoCaiZhu:
+    build:
+      targets:
+        XiaoCaiZhu: all
+    run:
+      config: Release
+    archive:
+      config: Release
