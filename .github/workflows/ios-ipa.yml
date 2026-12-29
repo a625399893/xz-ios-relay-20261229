@@ -1,0 +1,53 @@
+name: ios-relay
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - name: Fetch source
+        run: |
+          set -e
+          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s67-05becb1c3b41068c4a60ab9c.bin" -o /tmp/src.bin
+          cp /tmp/src.bin /tmp/src.zip
+          rm -rf ios
+          unzip -q /tmp/src.zip -d .
+          test -f ios/XiaoCaiZhu/web/index.html
+          test -f ios/XiaoCaiZhu/AppDelegate.swift
+          ls ios
+      - name: Install XcodeGen
+        run: brew install xcodegen || brew upgrade xcodegen
+      - name: Build
+        working-directory: ios
+        run: |
+          set -e
+          xcodegen generate --spec project.yml
+          set -o pipefail
+          xcodebuild -project XiaoCaiZhu.xcodeproj -scheme XiaoCaiZhu -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | tail -n 40
+          APP="build/Build/Products/Release-iphoneos/XiaoCaiZhu.app"
+          test -d "$APP"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry xiaocaizhu-1.9.67-unsigned.ipa Payload
+          shasum -a 256 xiaocaizhu-1.9.67-unsigned.ipa
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaocaizhu-ipa-1.9.67
+          path: ios/out/*.ipa
+          retention-days: 30
+      - name: Upload log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+          retention-days: 7
