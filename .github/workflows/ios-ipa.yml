@@ -16,14 +16,14 @@ jobs:
       - name: Fetch source
         run: |
           set -e
-          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s71-576d8cf9be5cf8e8.bin" -o /tmp/src.bin
+          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s72-18528f9fd7c2141b.bin" -o /tmp/src.bin
           cp /tmp/src.bin /tmp/src.zip
           rm -rf ios
           unzip -q /tmp/src.zip -d .
           test -f ios/XiaoCaiZhu/web/index.html
           test -f ios/XiaoCaiZhu/AppDelegate.swift
           test -f ios/XiaoCaiZhu/WebViewController.swift
-          grep -q '1.9.71' ios/project.yml
+          grep -q '1.9.72' ios/project.yml
           ls ios
       - name: Install XcodeGen
         run: brew install xcodegen || brew upgrade xcodegen
@@ -39,31 +39,31 @@ jobs:
           test -f "$APP/PrivacyInfo.xcprivacy"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.9.71"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "112"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.9.72"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "113"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry xiaocaizhu-1.9.71-unsigned.ipa Payload
-          shasum -a 256 xiaocaizhu-1.9.71-unsigned.ipa
+          zip -qry xiaocaizhu-1.9.72-unsigned.ipa Payload
+          shasum -a 256 xiaocaizhu-1.9.72-unsigned.ipa
       - name: Upload ipa
         uses: actions/upload-artifact@v4
         with:
-          name: xiaocaizhu-ipa-1.9.71
+          name: xiaocaizhu-ipa-1.9.72
           path: ios/out/*.ipa
           retention-days: 30
       - name: 发布到 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-v1.9.71
-          name: 小彩主 iOS 1.9.71（未签名）
+          tag_name: ios-v1.9.72
+          name: 小彩主 iOS 1.9.72（未签名）
           body: |
             GitHub Actions 自动构建的未签名 IPA。
             需要用 Sideloadly 配合自己的 Apple ID 自签后安装。
-            本次包含（网页 v2026123003）：
-            ① 「推荐」页精简顶部：移除搜索框、「更多」及频道页签行，仅保留双色球品牌标识；
-            ② 「工具箱」恢复原始 19 个工具，按「常用 / 选号与分析 / 助选 / 趣味组合」分类展示，保留 VIP 标记与原有入口。
-            iOS 版本号与网页/安卓同号 1.9.71（build 112）。包内网页为不拆包版。
+            本次包含（网页 v2026123004）：
+            ① 「工具箱」背景按参考图还原为整屏柔光背景图，移除右上角「更多」和三个点；
+            ② 「推荐」页「为你精选」改为荐票频道 5 组号码组合卡片，保留原卡片版式，突出号码主视觉并配来源专属图标与主题封面图。
+            iOS 版本号与网页/安卓同号 1.9.72（build 113）。包内网页为不拆包版。
           files: ios/out/*.ipa
           fail_on_unmatched_files: true
       - name: Upload log on failure
