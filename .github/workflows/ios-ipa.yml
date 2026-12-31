@@ -16,14 +16,14 @@ jobs:
       - name: Fetch source
         run: |
           set -e
-          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s79-98e583cc1f2def7e.bin" -o /tmp/src.bin
+          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s80-8e58012ab467b477.bin" -o /tmp/src.bin
           cp /tmp/src.bin /tmp/src.zip
           rm -rf ios
           unzip -q /tmp/src.zip -d .
           test -f ios/XiaoCaiZhu/web/index.html
           test -f ios/XiaoCaiZhu/AppDelegate.swift
           test -f ios/XiaoCaiZhu/WebViewController.swift
-          grep -q '1.9.79' ios/project.yml
+          grep -q '1.9.80' ios/project.yml
           ls ios
       - name: Install XcodeGen
         run: brew install xcodegen || brew upgrade xcodegen
@@ -39,30 +39,30 @@ jobs:
           test -f "$APP/PrivacyInfo.xcprivacy"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.9.79"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "120"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.9.80"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "121"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry xiaocaizhu-1.9.79-unsigned.ipa Payload
-          shasum -a 256 xiaocaizhu-1.9.79-unsigned.ipa
+          zip -qry xiaocaizhu-1.9.80-unsigned.ipa Payload
+          shasum -a 256 xiaocaizhu-1.9.80-unsigned.ipa
       - name: Upload ipa
         uses: actions/upload-artifact@v4
         with:
-          name: xiaocaizhu-ipa-1.9.79
+          name: xiaocaizhu-ipa-1.9.80
           path: ios/out/*.ipa
           retention-days: 30
       - name: 发布到 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-v1.9.79
-          name: 小彩主 iOS 1.9.79（未签名）
+          tag_name: ios-v1.9.80
+          name: 小彩主 iOS 1.9.80（未签名）
           body: |
             GitHub Actions 自动构建的未签名 IPA。
             需要用 Sideloadly 配合自己的 Apple ID 自签后安装。
-            本次包含（网页 v2026123111）：
-            ① 首页底部资讯列表改版为「资讯中心」：四个栏目切换、左文右图列表，换用一套暖色插画封面，标题字号更清爽。
-            iOS 版本号与网页/安卓同号 1.9.79（build 120）。包内网页为不拆包版。
+            本次包含（网页 v2026123112）：
+            ① 资讯详情页改版：采用新闻客户端阅读版式，正文更清晰，新增来源信息与收藏按钮，搭配浅蓝背景和磨砂卡片；金档深色同步适配。
+            iOS 版本号与网页/安卓同号 1.9.80（build 121）。包内网页为不拆包版。
           files: ios/out/*.ipa
           fail_on_unmatched_files: true
       - name: Upload log on failure
