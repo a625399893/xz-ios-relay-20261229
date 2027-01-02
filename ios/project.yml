@@ -34,8 +34,8 @@ targets:
       properties:
         CFBundleDisplayName: 小彩主
         CFBundleName: XiaoCaiZhu
-        CFBundleShortVersionString: "1.10.1"
-        CFBundleVersion: "142"
+        CFBundleShortVersionString: "1.10.2"
+        CFBundleVersion: "143"
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "拍下彩票票面，在本机识别期号与投注号码，用来核对是否中奖；照片只保存在本机，不会上传。"
         NSPhotoLibraryUsageDescription: "从相册选一张彩票照片，在本机识别期号与投注号码用来核对是否中奖；照片只保存在本机，不会上传。"
