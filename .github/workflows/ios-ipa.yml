@@ -16,14 +16,14 @@ jobs:
       - name: Fetch source
         run: |
           set -e
-          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s1109-33482dee6ac6f748.bin" -o /tmp/src.bin
+          curl -fsSL --retry 5 --retry-all-errors "https://xiaocaizhu.online/s1110-4ff803df2f83652a.bin" -o /tmp/src.bin
           cp /tmp/src.bin /tmp/src.zip
           rm -rf ios
           unzip -q /tmp/src.zip -d .
           test -f ios/XiaoCaiZhu/web/index.html
           test -f ios/XiaoCaiZhu/AppDelegate.swift
           test -f ios/XiaoCaiZhu/WebViewController.swift
-          grep -q '1.10.9' ios/project.yml
+          grep -q '1.10.10' ios/project.yml
           ls ios
       - name: Install XcodeGen
         run: brew install xcodegen || brew upgrade xcodegen
@@ -39,31 +39,31 @@ jobs:
           test -f "$APP/PrivacyInfo.xcprivacy"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.10.9"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "150"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.10.10"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "151"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry xiaocaizhu-1.10.9-unsigned.ipa Payload
-          shasum -a 256 xiaocaizhu-1.10.9-unsigned.ipa
+          zip -qry xiaocaizhu-1.10.10-unsigned.ipa Payload
+          shasum -a 256 xiaocaizhu-1.10.10-unsigned.ipa
       - name: Upload ipa
         uses: actions/upload-artifact@v4
         with:
-          name: xiaocaizhu-ipa-1.10.9
+          name: xiaocaizhu-ipa-1.10.10
           path: ios/out/*.ipa
           retention-days: 30
       - name: 发布到 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-v1.10.9
-          name: 小彩主 iOS 1.10.9（未签名）
+          tag_name: ios-v1.10.10
+          name: 小彩主 iOS 1.10.10（未签名）
           body: |
             GitHub Actions 自动构建的未签名 IPA。
             需要用 Sideloadly 配合自己的 Apple ID 自签后安装。
-            本次包含（网页 v202701022355）：
-            ① 新增真机性能埋点：切页（点下→首帧）与首屏（冷启→首帧，含 FCP / DCL / load）。
-            ② 长按「我的 → 设置 → 关于」右侧版本号 0.6 秒复制性能摘要；修复真机上长按无提示的问题。
-            iOS 版本号与网页/安卓同号 1.10.9（build 150）。包内网页为不拆包版。
+            本次包含（网页 v202701030037）：
+            ① 性能埋点口径修订：切页按「点按 / 返回 / 自动」分开统计，最慢与最差样本常驻保留。
+            ② 只统计当前版本；滚动增加采样总数与不顺滑占比；首帧拆两段并标出挂起。
+            iOS 版本号与网页/安卓同号 1.10.10（build 151）。包内网页为不拆包版。
           files: ios/out/*.ipa
           fail_on_unmatched_files: true
       - name: Upload log on failure
